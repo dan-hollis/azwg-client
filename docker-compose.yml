@@ -1,0 +1,56 @@
+# Configuration that utilizes https://hub.docker.com/r/qmcgaw/dns for DoT DNS
+# 
+# Ensure the follow is set up:
+# Peer-to-peer routing:
+#   - Your WireGuard/AmneziaWG server must allow traffic between peers (not just peer-to-server)
+#   - Make sure the server has IP forwarding enabled and doesn't have firewall rules blocking 
+#     inter-peer traffic on port 53 (or generally)
+#
+# AllowedIPs on the server:
+#   - The server's config for the azwg-dns-tunnel peer should have its VPN IP in AllowedIPs, and 
+#     other clients need their AllowedIPs set so that traffic destined for azwg-dns-tunnel's VPN 
+#     IP gets routed into the tunnel
+#
+# If both of those are in place, setting each client's DNS to the VPN IP of azwg-dns-tunnel will 
+# route all their DNS through azwg-vpn-dns with DoT resolution
+
+services:
+  azwg-dns-tunnel:
+    image: git.redteam.sh/dan/azwg-client:latest
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./config:/etc/amnezia/amneziawg:ro
+      - /lib/modules:/lib/modules:ro
+    environment:
+      - TZ=America/New_York
+    depends_on:
+      wgdashboard:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "awg show interfaces | grep -q . && ping -c1 -W2 1.1.1.1 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  azwg-vpn-dns:
+    image: qmcgaw/dns:v2.0.0-beta
+    init: true
+    restart: unless-stopped
+    network_mode: "service:azwg-dns-tunnel"
+    environment:
+      - UPSTREAM_TYPE=DoT
+      - DOT_RESOLVERS=cloudflare,quad9,google
+      - BLOCK_MALICIOUS=on
+      - BLOCK_SURVEILLANCE=on
+      - BLOCK_ADS=on
+    depends_on:
+      azwg-dns-tunnel:
+        condition: service_healthy
