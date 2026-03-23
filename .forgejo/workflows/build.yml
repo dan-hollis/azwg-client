@@ -52,5 +52,3 @@ jobs:
           push: ${{ forgejo.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=git.redteam.sh/dan/azwg-client:buildcache
-          cache-to: type=registry,ref=git.redteam.sh/dan/azwg-client:buildcache,mode=max
