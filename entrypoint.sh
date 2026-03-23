@@ -12,7 +12,7 @@ cleanup() {
 }
 trap cleanup TERM INT
 
-conf_files=$(find /etc/amnezia/amneziawg -maxdepth 1 -type f -name "*.conf")
+conf_files=$(find /etc/amnezia/amneziawg -maxdepth 1 -type f -o -type l -name "*.conf")
 if [[ -z "$conf_files" ]]; then
     echo "ERROR: No config files found in /etc/amnezia/amneziawg/"
     exit 1
